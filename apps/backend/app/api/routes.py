@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.auth import router as auth_router
+from app.api.bookings import router as bookings_router
 from app.api.rooms import router as rooms_router
 from app.core.config import settings
 
@@ -11,8 +12,8 @@ router = APIRouter()
 def read_root() -> dict[str, object]:
     return {
         "service": settings.app_name,
-        "phase": "phase-06-backend-auth-rooms",
-        "status": "auth-rooms-ready",
+        "phase": "phase-07-backend-bookings-core",
+        "status": "bookings-core-ready",
     }
 
 
@@ -28,3 +29,4 @@ def health_check() -> dict[str, object]:
 
 router.include_router(auth_router)
 router.include_router(rooms_router)
+router.include_router(bookings_router)
