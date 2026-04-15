@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+from app.api.auth import router as auth_router
+from app.api.rooms import router as rooms_router
 from app.core.config import settings
 
 router = APIRouter()
@@ -9,8 +11,8 @@ router = APIRouter()
 def read_root() -> dict[str, object]:
     return {
         "service": settings.app_name,
-        "phase": "phase-05-bootstrap-monorepo",
-        "status": "bootstrap-ready",
+        "phase": "phase-06-backend-auth-rooms",
+        "status": "auth-rooms-ready",
     }
 
 
@@ -20,5 +22,9 @@ def health_check() -> dict[str, object]:
         "status": "ok",
         "service": "backend",
         "environment": settings.app_env,
-        "database_backend": settings.database_url.split("://", 1)[0],
+        "database_backend": settings.database_url.split("://", 1)[0].split("+", 1)[0],
     }
+
+
+router.include_router(auth_router)
+router.include_router(rooms_router)
