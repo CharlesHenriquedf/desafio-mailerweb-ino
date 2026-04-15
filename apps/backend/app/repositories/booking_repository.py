@@ -13,8 +13,31 @@ def create_booking(db: Session, booking: Booking) -> Booking:
     return booking
 
 
-def get_booking_by_id(db: Session, booking_id: UUID) -> Booking | None:
+def get_booking_by_id(db: Session, booking_id: UUID, *, for_update: bool = False) -> Booking | None:
     statement = select(Booking).where(Booking.id == booking_id)
+    if for_update:
+        statement = statement.with_for_update()
+    return db.scalar(statement)
+
+
+def get_overlapping_booking(
+    db: Session,
+    *,
+    room_id: UUID,
+    start_at: datetime,
+    end_at: datetime,
+    exclude_booking_id: UUID | None = None,
+) -> Booking | None:
+    statement = select(Booking).where(
+        Booking.room_id == room_id,
+        Booking.status == "active",
+        start_at < Booking.end_at,
+        end_at > Booking.start_at,
+    )
+    if exclude_booking_id is not None:
+        statement = statement.where(Booking.id != exclude_booking_id)
+
+    statement = statement.order_by(Booking.start_at.asc(), Booking.created_at.asc()).limit(1)
     return db.scalar(statement)
 
 

@@ -70,9 +70,9 @@ def update_booking_endpoint(
     booking_id: UUID,
     payload: BookingUpdateRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> BookingResponse:
-    booking = update_booking(db, booking_id, payload)
+    booking = update_booking(db, booking_id, payload, current_user)
     return BookingResponse.model_validate(booking)
 
 
@@ -84,7 +84,7 @@ def update_booking_endpoint(
 def cancel_booking_endpoint(
     booking_id: UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> BookingCancelResponse:
-    booking = cancel_booking(db, booking_id)
+    booking = cancel_booking(db, booking_id, current_user)
     return BookingCancelResponse.model_validate(booking)
