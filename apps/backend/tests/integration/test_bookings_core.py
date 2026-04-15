@@ -134,6 +134,7 @@ def test_booking_01_create_valid_booking(auth_token: str, room_id: str) -> None:
 
     assert status == 201
     assert isinstance(response, dict)
+    assert response["id"]
     assert response["status"] == "active"
     assert response["room_id"] == room_id
     assert response["participants"] == payload["participants"]
@@ -149,6 +150,7 @@ def test_booking_02_reject_inverted_range(auth_token: str, room_id: str) -> None
 
     assert status == 422
     assert isinstance(response, dict)
+    assert "detail" in response
 
 
 def test_booking_03_reject_short_duration(auth_token: str, room_id: str) -> None:
@@ -161,6 +163,7 @@ def test_booking_03_reject_short_duration(auth_token: str, room_id: str) -> None
 
     assert status == 422
     assert isinstance(response, dict)
+    assert "detail" in response
 
 
 def test_booking_04_reject_long_duration(auth_token: str, room_id: str) -> None:
@@ -173,6 +176,7 @@ def test_booking_04_reject_long_duration(auth_token: str, room_id: str) -> None:
 
     assert status == 422
     assert isinstance(response, dict)
+    assert "detail" in response
 
 
 def test_booking_05_reject_datetime_without_timezone(auth_token: str, room_id: str) -> None:
@@ -185,6 +189,7 @@ def test_booking_05_reject_datetime_without_timezone(auth_token: str, room_id: s
 
     assert status == 422
     assert isinstance(response, dict)
+    assert "detail" in response
 
 
 def test_booking_06_update_valid_booking(auth_token: str, room_id: str) -> None:
@@ -223,9 +228,11 @@ def test_booking_07_cancel_booking_logically(auth_token: str, room_id: str) -> N
     assert detail_status == 200
     assert isinstance(canceled, dict)
     assert isinstance(detail, dict)
+    assert canceled["id"] == created["id"]
     assert canceled["status"] == "canceled"
     assert canceled["canceled_at"] is not None
     assert detail["status"] == "canceled"
+    assert detail["canceled_at"] is not None
 
 
 def test_booking_08_reject_repeated_cancel(auth_token: str, room_id: str) -> None:
@@ -241,6 +248,7 @@ def test_booking_08_reject_repeated_cancel(auth_token: str, room_id: str) -> Non
     assert first_cancel_status == 200
     assert second_cancel_status == 422
     assert isinstance(second_cancel_response, dict)
+    assert "detail" in second_cancel_response
 
 
 def test_booking_09_list_bookings(auth_token: str, room_id: str) -> None:
@@ -250,7 +258,12 @@ def test_booking_09_list_bookings(auth_token: str, room_id: str) -> None:
     assert create_status == 201
     assert list_status == 200
     assert isinstance(listed, list)
-    assert any(item["id"] == created["id"] and item["title"] == created["title"] for item in listed)
+    assert any(
+        item["id"] == created["id"]
+        and item["title"] == created["title"]
+        and item["status"] == "active"
+        for item in listed
+    )
 
 
 def test_booking_10_get_booking_detail(auth_token: str, room_id: str) -> None:
@@ -261,3 +274,5 @@ def test_booking_10_get_booking_detail(auth_token: str, room_id: str) -> None:
     assert detail_status == 200
     assert isinstance(detail, dict)
     assert detail["id"] == created["id"]
+    assert detail["status"] == "active"
+    assert detail["room_id"] == room_id
