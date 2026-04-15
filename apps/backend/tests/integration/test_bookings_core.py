@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -434,3 +435,35 @@ def test_booking_15_write_outbox_on_update_and_cancel(auth_token: str, room_id: 
     assert events[1]["payload"]["participants"] == ["ana@empresa.com", "carla@empresa.com"]
     assert events[2]["status"] == "pending"
     assert events[2]["payload"]["event_type"] == "BOOKING_CANCELED"
+
+
+def test_booking_16_concurrent_overlap_allows_only_one_success(auth_token: str, room_id: str) -> None:
+    def create_conflicting_booking(title: str) -> tuple[int, object]:
+        return api_request(
+            "POST",
+            "/bookings",
+            booking_payload(
+                room_id,
+                title=title,
+                start_at="2026-04-15T18:00:00Z",
+                end_at="2026-04-15T19:00:00Z",
+            ),
+            token=auth_token,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [
+            executor.submit(create_conflicting_booking, "Reserva concorrente A"),
+            executor.submit(create_conflicting_booking, "Reserva concorrente B"),
+        ]
+        results = [future.result() for future in futures]
+
+    statuses = sorted(status for status, _ in results)
+    events = read_outbox_events()
+
+    assert statuses == [201, 409]
+    assert len(events) == 1
+    assert events[0]["event_type"] == "BOOKING_CREATED"
+    conflict_payload = next(payload for status, payload in results if status == 409)
+    assert isinstance(conflict_payload, dict)
+    assert conflict_payload["detail"]["code"] == "BOOKING_CONFLICT"
