@@ -16,6 +16,9 @@ class Settings:
     mail_host: str
     mail_port: int
     mail_from: str
+    mail_timeout_seconds: int
+    worker_poll_interval_seconds: int
+    worker_batch_size: int
 
 
 def load_settings() -> Settings:
@@ -45,6 +48,9 @@ def load_settings() -> Settings:
         mail_host=os.getenv("MAIL_HOST", "mailpit"),
         mail_port=int(os.getenv("MAIL_PORT", "1025")),
         mail_from=os.getenv("MAIL_FROM", "no-reply@mailerweb.local"),
+        mail_timeout_seconds=int(os.getenv("MAIL_TIMEOUT_SECONDS", "10")),
+        worker_poll_interval_seconds=int(os.getenv("WORKER_POLL_INTERVAL_SECONDS", "5")),
+        worker_batch_size=int(os.getenv("WORKER_BATCH_SIZE", "10")),
     )
 
 

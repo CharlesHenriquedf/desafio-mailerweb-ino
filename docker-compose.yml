@@ -40,6 +40,23 @@ services:
       python -m app.seed &&
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
+  worker:
+    build:
+      context: ./apps/backend
+    env_file:
+      - ./apps/backend/.env.example
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    volumes:
+      - ./apps/backend:/app
+    command: >
+      sh -c "alembic upgrade head &&
+      python -m app.seed &&
+      python -m app.worker.main"
+
   frontend:
     build:
       context: ./apps/frontend

@@ -12,8 +12,8 @@ router = APIRouter()
 def read_root() -> dict[str, object]:
     return {
         "service": settings.app_name,
-        "phase": "phase-08-concurrency-outbox",
-        "status": "concurrency-outbox-ready",
+        "phase": "phase-09-worker",
+        "status": "worker-ready",
     }
 
 
