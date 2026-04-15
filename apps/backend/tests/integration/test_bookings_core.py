@@ -6,10 +6,10 @@ from pathlib import Path
 import sys
 import time
 from urllib import error, request
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 if str(BACKEND_ROOT) not in sys.path:
@@ -17,6 +17,7 @@ if str(BACKEND_ROOT) not in sys.path:
 
 from app.core.config import settings
 from app.core.db import SessionLocal
+from app.models.outbox_event import OutboxEvent
 from app.services.auth_service import ensure_seed_user
 
 BASE_URL = os.getenv("CHECKPOINT_BASE_URL", "http://127.0.0.1:8000")
@@ -78,7 +79,7 @@ def ensure_backend_ready() -> None:
 @pytest.fixture(autouse=True)
 def clean_booking_state() -> None:
     with SessionLocal() as db:
-        db.execute(text("TRUNCATE TABLE bookings, rooms CASCADE"))
+        db.execute(text("TRUNCATE TABLE outbox_events, bookings, rooms CASCADE"))
         db.commit()
 
 
@@ -126,6 +127,32 @@ def booking_payload(
         "end_at": end_at,
         "participants": participants or ["ana@empresa.com", "bruno@empresa.com"],
     }
+
+
+def read_outbox_events(booking_id: str | None = None) -> list[dict[str, object]]:
+    with SessionLocal() as db:
+        statement = select(OutboxEvent)
+        if booking_id is not None:
+            statement = statement.where(OutboxEvent.aggregate_id == UUID(booking_id))
+        statement = statement.order_by(OutboxEvent.created_at.asc(), OutboxEvent.id.asc())
+        events = list(db.scalars(statement))
+
+    return [
+        {
+            "id": str(event.id),
+            "aggregate_type": event.aggregate_type,
+            "aggregate_id": str(event.aggregate_id),
+            "event_type": event.event_type,
+            "payload": event.payload,
+            "status": event.status,
+            "attempts": event.attempts,
+            "max_attempts": event.max_attempts,
+            "available_at": event.available_at.isoformat() if event.available_at is not None else None,
+            "processed_at": event.processed_at.isoformat() if event.processed_at is not None else None,
+            "dedupe_key": event.dedupe_key,
+        }
+        for event in events
+    ]
 
 
 def test_booking_01_create_valid_booking(auth_token: str, room_id: str) -> None:
@@ -276,3 +303,134 @@ def test_booking_10_get_booking_detail(auth_token: str, room_id: str) -> None:
     assert detail["id"] == created["id"]
     assert detail["status"] == "active"
     assert detail["room_id"] == room_id
+
+
+def test_booking_11_reject_overlapping_booking_in_same_room(auth_token: str, room_id: str) -> None:
+    first_status, created = api_request("POST", "/bookings", booking_payload(room_id), token=auth_token)
+    second_status, response = api_request(
+        "POST",
+        "/bookings",
+        booking_payload(
+            room_id,
+            start_at="2026-04-15T14:30:00Z",
+            end_at="2026-04-15T15:30:00Z",
+        ),
+        token=auth_token,
+    )
+    events = read_outbox_events()
+
+    assert first_status == 201
+    assert second_status == 409
+    assert isinstance(response, dict)
+    assert response["detail"]["code"] == "BOOKING_CONFLICT"
+    assert response["detail"]["details"]["room_id"] == room_id
+    assert len(events) == 1
+    assert events[0]["aggregate_id"] == created["id"]
+    assert events[0]["event_type"] == "BOOKING_CREATED"
+
+
+def test_booking_12_allow_adjacent_bookings(auth_token: str, room_id: str) -> None:
+    first_status, first = api_request(
+        "POST",
+        "/bookings",
+        booking_payload(
+            room_id,
+            start_at="2026-04-15T10:00:00Z",
+            end_at="2026-04-15T11:00:00Z",
+        ),
+        token=auth_token,
+    )
+    second_status, second = api_request(
+        "POST",
+        "/bookings",
+        booking_payload(
+            room_id,
+            title="Reserva adjacente",
+            start_at="2026-04-15T11:00:00Z",
+            end_at="2026-04-15T12:00:00Z",
+        ),
+        token=auth_token,
+    )
+    events = read_outbox_events()
+
+    assert first_status == 201
+    assert second_status == 201
+    assert isinstance(first, dict)
+    assert isinstance(second, dict)
+    assert first["id"] != second["id"]
+    assert len(events) == 2
+    assert [event["event_type"] for event in events] == ["BOOKING_CREATED", "BOOKING_CREATED"]
+
+
+def test_booking_13_canceled_booking_does_not_block_new_overlap(auth_token: str, room_id: str) -> None:
+    create_status, created = api_request("POST", "/bookings", booking_payload(room_id), token=auth_token)
+    cancel_status, _ = api_request("POST", f"/bookings/{created['id']}/cancel", token=auth_token)
+    second_status, second = api_request(
+        "POST",
+        "/bookings",
+        booking_payload(room_id),
+        token=auth_token,
+    )
+    events = read_outbox_events()
+
+    assert create_status == 201
+    assert cancel_status == 200
+    assert second_status == 201
+    assert isinstance(second, dict)
+    assert second["status"] == "active"
+    assert [event["event_type"] for event in events] == [
+        "BOOKING_CREATED",
+        "BOOKING_CANCELED",
+        "BOOKING_CREATED",
+    ]
+
+
+def test_booking_14_write_outbox_on_create(auth_token: str, room_id: str) -> None:
+    create_status, created = api_request("POST", "/bookings", booking_payload(room_id), token=auth_token)
+    events = read_outbox_events(created["id"])
+
+    assert create_status == 201
+    assert len(events) == 1
+    assert events[0]["aggregate_type"] == "booking"
+    assert events[0]["aggregate_id"] == created["id"]
+    assert events[0]["event_type"] == "BOOKING_CREATED"
+    assert events[0]["status"] == "pending"
+    assert events[0]["attempts"] == 0
+    assert events[0]["max_attempts"] == 5
+    assert events[0]["payload"]["booking_id"] == created["id"]
+    assert events[0]["payload"]["room"]["id"] == room_id
+    assert events[0]["payload"]["participants"] == created["participants"]
+    assert events[0]["dedupe_key"].startswith(f"booking:{created['id']}:BOOKING_CREATED:")
+
+
+def test_booking_15_write_outbox_on_update_and_cancel(auth_token: str, room_id: str) -> None:
+    create_status, created = api_request("POST", "/bookings", booking_payload(room_id), token=auth_token)
+    update_status, updated = api_request(
+        "PUT",
+        f"/bookings/{created['id']}",
+        booking_payload(
+            room_id,
+            title="Reserva com outbox",
+            start_at="2026-04-15T16:00:00Z",
+            end_at="2026-04-15T17:00:00Z",
+            participants=["ana@empresa.com", "carla@empresa.com"],
+        ),
+        token=auth_token,
+    )
+    cancel_status, canceled = api_request("POST", f"/bookings/{created['id']}/cancel", token=auth_token)
+    events = read_outbox_events(created["id"])
+
+    assert create_status == 201
+    assert update_status == 200
+    assert cancel_status == 200
+    assert isinstance(updated, dict)
+    assert isinstance(canceled, dict)
+    assert [event["event_type"] for event in events] == [
+        "BOOKING_CREATED",
+        "BOOKING_UPDATED",
+        "BOOKING_CANCELED",
+    ]
+    assert events[1]["payload"]["title"] == "Reserva com outbox"
+    assert events[1]["payload"]["participants"] == ["ana@empresa.com", "carla@empresa.com"]
+    assert events[2]["status"] == "pending"
+    assert events[2]["payload"]["event_type"] == "BOOKING_CANCELED"
