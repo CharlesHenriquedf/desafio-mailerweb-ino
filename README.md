@@ -1,220 +1,336 @@
 
-# 🧪 Coding Test — Fullstack
-## Meeting Room Booking + Async Notification System
+# MailerWeb Booking Challenge
+
+## Visão geral do projeto
+
+Aplicação full stack para reserva de salas com autenticação, prevenção de conflito de horário e notificações assíncronas por e-mail.
+
+No estado entregue, o sistema permite:
+
+- autenticar um usuário seedado por JWT
+- listar salas existentes
+- listar reservas existentes
+- criar, editar e cancelar reservas
+- rejeitar conflitos de agenda com `409 BOOKING_CONFLICT`
+- persistir evento de outbox na mesma transação da alteração da reserva
+- processar notificações por um worker separado
+- inspecionar os e-mails locais pelo Mailpit
+
+## Escopo implementado
+
+- Backend REST com `auth`, `rooms`, `bookings`, `outbox` e `worker`.
+- Frontend web com login, listagem de salas, listagem de reservas e formulário de criação/edição/cancelamento.
+- Tratamento de loading, erro genérico, `404` no edit e `409 BOOKING_CONFLICT` inline no formulário de reserva.
+- Testes de integração no backend para auth, rooms, bookings, concorrência, outbox e worker.
+- Checkpoint reproduzível do frontend com build + smoke/headless em [scripts/run_phase11_frontend_checkpoint.sh](scripts/run_phase11_frontend_checkpoint.sh).
 
----
+Importante: a UI entregue não inclui tela de criação de salas. O endpoint existe na API e deve ser usado para cadastrar a primeira sala antes de operar reservas pelo frontend.
 
-# 📌 Sobre o Desafio
+## Arquitetura resumida
 
-Você deverá desenvolver uma aplicação **Fullstack** para gerenciamento de reservas de salas com um sistema de notificação assíncrono por e-mail.
+- `apps/backend`: API FastAPI, regras de negócio, transações, outbox, seed e worker.
+- `apps/frontend`: aplicação React/Vite consumindo a API REST.
+- `postgres`: banco relacional usado como fonte de verdade para usuários, salas, reservas, outbox e entregas de e-mail.
+- `mailpit`: sink SMTP/HTTP para inspeção local de notificações.
+- `worker`: processo separado (`python -m app.worker.main`) que lê eventos pendentes, envia e-mail e registra retry/idempotência.
 
-O objetivo é avaliar como você:
+Fluxo principal:
 
-- Estrutura a aplicação
-- Modela os dados
-- Implementa regras de negócio
-- Trata concorrência
-- Organiza processamento assíncrono
-- Escreve testes
-- Documenta decisões técnicas
+1. O usuário faz login no frontend.
+2. O frontend chama a API para criar, editar ou cancelar uma reserva.
+3. O backend valida payload, duração e conflito, bloqueando a sala alvo dentro da transação.
+4. A alteração da reserva e o evento de outbox são persistidos no mesmo commit.
+5. O worker processa o outbox e envia o e-mail para o Mailpit.
 
-Você tem liberdade de arquitetura e implementação, desde que atenda aos requisitos descritos.
+## Stack
 
----
+Backend:
 
-# ⏳ Prazo
+- Python 3.12
+- FastAPI
+- SQLAlchemy 2
+- Alembic
+- PostgreSQL 16
+- PyJWT
+- pytest
 
-Após receber o link do desafio, você tem **3 dias corridos** para submeter sua solução.
+Frontend:
 
----
+- React 18
+- TypeScript
+- Vite
+- React Router
+- TanStack Query
+- React Hook Form
+- Zod
+- Tailwind CSS
+- Playwright
 
-# 🚀 Como proceder
+Infra local:
 
-1. Faça o **fork** do repositório oficial:
-   https://github.com/MailerWeb/desafio-mailerweb-ino
+- Docker Compose
+- Mailpit
 
-2. Desenvolva sua solução no seu fork.
+## Estrutura principal do repositório
 
-3. Ao finalizar, envie o link do seu repositório para avaliação.
+```text
+.
+├── apps/
+│   ├── backend/
+│   │   ├── alembic/
+│   │   ├── app/
+│   │   └── tests/
+│   └── frontend/
+│       ├── src/
+│       └── tests/
+├── docs/
+├── scripts/
+├── docker-compose.yml
+├── Makefile
+└── README.md
+```
 
----
+## Pre-requisitos
 
-# 🎯 Objetivo do Projeto
+- Docker Engine + Docker Compose Plugin
+- Node.js 20+ e `npm` para rodar o frontend fora do container
+- Python 3.12+ e `pip` para rodar backend/worker fora do container
+- Google Chrome disponível em `/usr/bin/google-chrome` para usar o checkpoint da phase 11 sem ajustes
 
-Construir uma aplicação que permita:
+## Como subir o ambiente
 
-- Criar e gerenciar salas
-- Criar reservas com prevenção de conflito de horário
-- Editar e cancelar reservas
-- Notificar automaticamente os participantes por e-mail quando houver mudanças
+O caminho recomendado para avaliação é subir a stack completa pelo Compose.
 
----
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose ps
+```
 
-# 🧱 Stack
+Portas e endereços padrão:
 
-## Backend
-- Python 3.10+
-- Framework livre (FastAPI, Flask, Django etc.)
-- Banco livre (SQLite permitido, PostgreSQL recomendado)
+- frontend: `http://localhost:5173`
+- backend health: `http://localhost:8000/health`
+- documentação da API: `http://localhost:8000/docs`
+- Mailpit: `http://localhost:8025`
 
-## Frontend
-- React ou Next.js
+Credenciais seedadas:
 
-Estrutura de pastas livre (monorepo ou separadas).
+- e-mail: `user@example.com`
+- senha: `secret`
 
----
+Observações operacionais:
 
-# 📖 Contexto do Sistema
+- O arquivo `.env` na raiz controla portas e nome do projeto do Compose.
+- O Compose injeta `apps/backend/.env.example` e `apps/frontend/.env.example` nos serviços correspondentes.
+- O seed automático cria o usuário padrão, mas não cria salas.
 
-A empresa precisa organizar reservas de salas e garantir que os participantes sejam notificados automaticamente quando uma reunião for:
+Para derrubar o ambiente:
 
-- Criada
-- Alterada
-- Cancelada
+```bash
+docker compose down --remove-orphans
+```
 
-As notificações devem ser processadas de forma **assíncrona**, via worker.
+Para limpar também o volume do Postgres:
 
----
+```bash
+docker compose down -v --remove-orphans
+```
 
-# 🔧 Requisitos Funcionais
+## Como rodar o frontend
 
-## 1️⃣ Salas
+Pelo Compose, o frontend já sobe em modo dev com hot reload:
 
-- Criar sala
-- Listar salas
-- Visualizar detalhes
-- Nome único
-- Capacidade válida
+```bash
+docker compose up -d --build frontend
+```
 
----
+Para rodar fora do container:
 
-## 2️⃣ Reservas
+```bash
+cd apps/frontend
+npm install
+npm run dev -- --host 0.0.0.0 --port 5173
+```
 
-Uma reserva deve conter:
+Build e preview local do bundle:
 
-- Título
-- Sala
-- Horário de início e fim
-- Status (ativa ou cancelada)
-- Participantes
+```bash
+cd apps/frontend
+npm run build
+npm run preview
+```
 
-### Regras obrigatórias
+O frontend usa `VITE_API_BASE_URL`, que por padrão aponta para `http://localhost:8000`.
 
-- Datas em ISO 8601 com timezone
-- `start_at < end_at`
-- Duração mínima: 15 minutos
-- Duração máxima: 8 horas
-- Não pode haver sobreposição de reservas ativas na mesma sala
-- Reservas canceladas não devem ser removidas
+## Como rodar o backend
 
-### Overlap
+Pelo Compose:
 
-Existe conflito quando:
+```bash
+docker compose up -d --build postgres mailpit backend worker
+```
 
-    new_start < existing_end AND new_end > existing_start
+Para rodar a API fora do container, primeiro suba apenas a infraestrutura:
 
-Reservas que apenas encostam no horário são permitidas.
+```bash
+docker compose up -d postgres mailpit
+```
 
-### Concorrência
+Depois execute a API no host:
 
-A aplicação deve impedir que duas requisições simultâneas criem reservas conflitantes.
+```bash
+cd apps/backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 
-Documente sua estratégia (transação, lock, constraint etc.).
+export DATABASE_URL=postgresql+psycopg://mailerweb:mailerweb@localhost:5432/mailerweb_booking
+export CORS_ORIGINS=http://localhost:5173
+export MAIL_HOST=127.0.0.1
+export MAIL_PORT=1025
+export JWT_SECRET=change-me-in-real-environments
+export SEED_USER_EMAIL=user@example.com
+export SEED_USER_PASSWORD=secret
 
----
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
 
-# 🔐 Autenticação
+O backend não carrega `.env` automaticamente no modo host. Os `export`s acima são necessários ou equivalentes devem ser fornecidos pelo shell.
 
-Deve existir mecanismo de autenticação.
+Para rodar o worker fora do container:
 
-Você pode usar:
+```bash
+cd apps/backend
+source .venv/bin/activate
 
-- JWT
-- Token fixo
-- Sistema simplificado
+export DATABASE_URL=postgresql+psycopg://mailerweb:mailerweb@localhost:5432/mailerweb_booking
+export MAIL_HOST=127.0.0.1
+export MAIL_PORT=1025
+export JWT_SECRET=change-me-in-real-environments
+export SEED_USER_EMAIL=user@example.com
+export SEED_USER_PASSWORD=secret
 
-Deve existir conceito de usuário.
+python -m app.worker.main
+```
 
-Usuários autenticados podem:
+Para processar só um lote e sair:
 
-- Criar reservas
-- Editar reservas
-- Cancelar reservas
+```bash
+cd apps/backend
+source .venv/bin/activate
+python -m app.worker.main --once
+```
 
----
+## Como rodar os testes e checkpoints
 
-# ✉️ Sistema de Mensageria (Obrigatório)
+Testes de integração do backend:
 
-Além das reservas, o sistema deve implementar um mecanismo assíncrono de notificação por e-mail usando padrão **Outbox + Worker**.
+```bash
+docker compose up -d postgres mailpit backend
+docker compose exec backend pytest tests/integration
+```
 
-## Eventos que devem gerar notificação
+Build do frontend:
 
-- BOOKING_CREATED
-- BOOKING_UPDATED
-- BOOKING_CANCELED
+```bash
+cd apps/frontend
+npm install
+npm run build
+```
 
-## Requisitos
+Checkpoint recomendado do frontend:
 
-Ao criar/alterar/cancelar uma reserva:
+```bash
+./scripts/run_phase11_frontend_checkpoint.sh
+```
 
-1. Persistir alteração da reserva
-2. Criar um evento na tabela de Outbox
-3. Garantir que ambos ocorram na mesma transação
+O script acima:
 
----
+- sobe `postgres`, `mailpit` e `backend`
+- faz build do frontend
+- serve o bundle via `vite preview` em `http://localhost:5173`
+- roda a suíte completa Playwright
+- roda o subconjunto `@smoke`
+- grava os resultados em `/tmp/mailerweb_phase11_frontend_checkpoint_<timestamp>`
+- derruba a stack ao final
 
-## Worker
+Suítes de frontend isoladas, para quando a stack já estiver pronta:
 
-Deve existir um worker separado que:
+```bash
+cd apps/frontend
+npm run test:e2e
+npm run test:e2e:smoke
+```
 
-- Busca eventos pendentes
-- Processa envio de e-mails
-- Marca como processado
-- Implementa retry com controle de tentativas
-- Evita envio duplicado (idempotência)
+Esses comandos assumem backend em `http://localhost:8000` e frontend em `http://localhost:5173`.
 
-O worker pode ser:
+## Fluxos principais implementados
 
-- Celery
-- RQ
-- Processo simples em loop
-- Command separado
+Fluxos web já implementados e validados no frontend:
 
-Documente como executar.
+- redirect de rota protegida para `/login`
+- login inválido
+- erro genérico de login
+- login válido
+- listagem de salas com backend real
+- loading e erro genérico na tela de salas
+- listagem de reservas com backend real
+- criação de reserva
+- edição de reserva
+- cancelamento com modal de confirmação
+- feedback de sucesso em create, update e cancel
+- estado visível de `404` no edit
+- `409 BOOKING_CONFLICT` inline sem perder o contexto visual da página
 
----
-## Conteúdo mínimo do e-mail
+Fluxos de backend entregues:
 
-- Título da reunião
-- Sala
-- Horário
-- Tipo de evento (criada, alterada, cancelada)
+- `POST /auth/login` e `GET /auth/me`
+- `POST /rooms`, `GET /rooms` e `GET /rooms/{room_id}`
+- `POST /bookings`, `GET /bookings`, `GET /bookings/{booking_id}`, `PUT /bookings/{booking_id}` e `POST /bookings/{booking_id}/cancel`
+- geração de `BOOKING_CREATED`, `BOOKING_UPDATED` e `BOOKING_CANCELED` no outbox
+- processamento assíncrono e idempotente das notificações
 
-Pode ser texto simples.
+Como criar a primeira sala para testar a UI:
 
----
+1. Abra `http://localhost:8000/docs`.
+2. Execute `POST /auth/login` com `user@example.com` e `secret`.
+3. Copie o `access_token` retornado e use o botão `Authorize`.
+4. Execute `POST /rooms` com um payload como `{"name":"Sala 01","capacity":10}`.
+5. Volte ao frontend em `http://localhost:5173` e siga com a criação da reserva.
 
-# 🧪 Testes
+## Decisões técnicas relevantes
 
-## Backend
+- Monorepo modular para manter backend, frontend e worker próximos ao mesmo domínio.
+- Concorrência tratada no backend com serialização por sala dentro da transação, evitando duas reservas ativas conflitantes para a mesma faixa.
+- Outbox transacional para garantir que reserva e evento sejam persistidos juntos.
+- Worker separado do processo da API, mas compartilhando o mesmo código de domínio e acesso a banco.
+- Participantes armazenados como JSONB porque o desafio não exige gestão individual de convidados e isso reduz custo estrutural.
+- O frontend delega validação de conflito ao backend e traduz `409 BOOKING_CONFLICT` para um estado inline explícito no formulário.
 
-Esperamos testes cobrindo:
+## Limitações e fora de escopo
 
-- Validação de datas
-- Conflito de reserva
-- Permissões
-- Criação de evento no outbox
-- Processamento pelo worker
-- Idempotência de envio
+- Não há tela de criação de salas no frontend; a criação de salas ficou exposta na API.
+- Não há cadastro de usuário, múltiplos perfis, recuperação de senha ou administração.
+- Não há recorrência, visão calendário, paginação, filtros avançados ou analytics.
+- Não há integração com SMTP externo, fila distribuída, observabilidade avançada ou hardening para produção.
+- O checkpoint do frontend assume Chrome disponível em `/usr/bin/google-chrome`.
+- O repositório foi fechado para o escopo do desafio; não há escopo adicional aberto além dos fluxos já listados.
 
-## Frontend
+## Resumo rápido para avaliação
 
-Testes mínimos para:
+Se o objetivo for validar a entrega com o menor caminho:
 
-- Criar reserva
-- Exibir erro de conflito
-- Fluxo básico de login
-- Integração com backend
+1. Rode `cp .env.example .env && docker compose up -d --build`.
+2. Faça login em `http://localhost:5173` com `user@example.com` / `secret`.
+3. Se não houver salas, crie a primeira em `http://localhost:8000/docs` usando `POST /rooms`.
+4. Valide rooms e bookings pela UI.
+5. Abra `http://localhost:8025` para inspecionar os e-mails gerados pelo worker.
+6. Rode `./scripts/run_phase11_frontend_checkpoint.sh` para a validação automatizada recomendada do frontend.
+
+Esse README descreve o estado real entregue do repositório, sem adicionar fluxo ou feature fora do escopo implementado.
 
 ---
 
