@@ -1,55 +1,75 @@
-type HealthState = {
-  status: "idle" | "ok" | "error";
-  detail: string;
-};
+import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-type AppShellProps = {
-  apiBaseUrl: string;
-  health: HealthState;
-};
+import { cn } from "../shared/lib/cn";
+import { Button } from "../shared/ui/Button";
+import { useAuth } from "./auth";
+import { useTheme } from "./theme";
 
-const phaseItems = [
-  "FastAPI backend bootstrap",
-  "React + TypeScript + Vite frontend bootstrap",
-  "PostgreSQL and Mailpit in local compose",
-  "No auth, rooms or bookings yet",
-];
+export function AppShell({ children }: { children: ReactNode }) {
+  const { signOut, user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
 
-export function AppShell({ apiBaseUrl, health }: AppShellProps) {
+  function handleLogout() {
+    signOut();
+    queryClient.clear();
+    navigate("/login", { replace: true });
+  }
+
   return (
-    <main className="layout">
-      <section className="hero">
-        <p className="eyebrow">Phase 05 bootstrap</p>
-        <h1>MailerWeb Booking Challenge</h1>
-        <p className="lead">
-          The monorepo base is ready for technical implementation. This screen stays intentionally thin and only
-          confirms that the frontend stack is wired and able to talk to the bootstrap API.
-        </p>
-      </section>
+    <div className="page-frame">
+      <header className="soft-panel sticky top-4 z-30 mb-8 px-4 py-4 sm:px-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-secondary">
+                {import.meta.env.VITE_APP_TITLE ?? "MailerWeb Booking"}
+              </p>
+              <p className="font-heading text-xl font-extrabold text-surface-text dark:text-night-text">
+                Frontend slice 10A
+              </p>
+            </div>
+            <span className="rounded-full border border-surface-border bg-white/70 px-3 py-1 text-xs font-medium text-surface-muted dark:border-night-border dark:bg-night-card/80 dark:text-night-muted">
+              {location.pathname}
+            </span>
+          </div>
 
-      <section className="grid">
-        <article className="card">
-          <h2>Current scope</h2>
-          <ul>
-            {phaseItems.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </article>
+          <nav className="flex flex-wrap items-center gap-2">
+            <NavLink
+              className={({ isActive }) =>
+                cn(
+                  "rounded-full border px-4 py-2 text-sm font-semibold transition",
+                  isActive
+                    ? "border-brand-secondary/20 bg-brand-secondary/10 text-brand-secondary dark:border-brand-secondary/30 dark:bg-brand-secondary/20 dark:text-indigo-200"
+                    : "border-surface-border bg-white/75 text-surface-text hover:bg-surface-soft dark:border-night-border dark:bg-night-card/80 dark:text-night-text dark:hover:bg-night-soft",
+                )
+              }
+              to="/rooms"
+            >
+              Salas
+            </NavLink>
+          </nav>
 
-        <article className="card">
-          <h2>Frontend status</h2>
-          <p>React 18 + TypeScript + Vite</p>
-          <p className="muted">Baseline page only. Business flows start in the next phase.</p>
-        </article>
-
-        <article className="card">
-          <h2>Backend status</h2>
-          <p>API base URL</p>
-          <code>{apiBaseUrl}</code>
-          <p className={`status status-${health.status}`}>{health.detail}</p>
-        </article>
-      </section>
-    </main>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button tone="compact" variant="ghost" onClick={toggleTheme}>
+              {theme === "light" ? "Dark mode" : "Light mode"}
+            </Button>
+            {user ? (
+              <span className="rounded-full border border-surface-border bg-white/75 px-3 py-2 text-xs font-medium text-surface-muted dark:border-night-border dark:bg-night-card/80 dark:text-night-muted">
+                {user.email}
+              </span>
+            ) : null}
+            <Button tone="compact" variant="secondary" onClick={handleLogout}>
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+      <main className="flex-1">{children}</main>
+    </div>
   );
 }

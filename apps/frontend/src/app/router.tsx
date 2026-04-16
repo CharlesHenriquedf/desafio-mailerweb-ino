@@ -1,0 +1,52 @@
+import type { ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+
+import { LoginPage } from "../features/auth/pages/LoginPage";
+import { RoomsPage } from "../features/rooms/pages/RoomsPage";
+import { Spinner } from "../shared/ui/Spinner";
+import { AppShell } from "./AppShell";
+import { useAuth } from "./auth";
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { isReady, user } = useAuth();
+  const location = useLocation();
+
+  if (!isReady) {
+    return (
+      <div className="page-frame items-center justify-center">
+        <div className="soft-panel flex items-center gap-3 px-5 py-4">
+          <Spinner />
+          <span className="text-sm font-medium text-surface-muted dark:text-night-muted">
+            Carregando sessao...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  }
+
+  return <AppShell>{children}</AppShell>;
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/rooms"
+          element={
+            <ProtectedRoute>
+              <RoomsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/" element={<Navigate replace to="/rooms" />} />
+        <Route path="*" element={<Navigate replace to="/" />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

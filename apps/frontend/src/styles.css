@@ -1,112 +1,61 @@
-:root {
-  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-  color: #0f172a;
-  background:
-    radial-gradient(circle at top, rgba(255, 212, 163, 0.8), transparent 35%),
-    linear-gradient(180deg, #fff8ef 0%, #f1f5f9 100%);
-  line-height: 1.5;
-  font-weight: 400;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  color-scheme: light;
 }
 
-* {
-  box-sizing: border-box;
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  margin: 0;
   min-width: 320px;
-  min-height: 100vh;
-}
-
-code {
-  display: inline-block;
-  margin-top: 0.5rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.5rem;
-  background: #e2e8f0;
-  color: #0f172a;
-}
-
-.layout {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 4rem 1.5rem 5rem;
-}
-
-.hero {
-  margin-bottom: 2rem;
-}
-
-.eyebrow {
-  margin: 0 0 0.75rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #b45309;
-}
-
-.hero h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 5vw, 4.5rem);
-  line-height: 0.95;
+  background-color: #f6efff;
+  background-image:
+    radial-gradient(circle at top left, rgba(91, 91, 214, 0.16), transparent 34%),
+    radial-gradient(circle at top right, rgba(249, 115, 22, 0.12), transparent 28%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 239, 255, 0.88));
+  @apply min-h-screen font-sans text-surface-text antialiased transition-colors duration-200 dark:bg-shell-dark dark:bg-none dark:text-night-text;
 }
 
-.lead {
-  max-width: 60rem;
-  margin-top: 1.25rem;
-  font-size: 1.1rem;
-  color: #334155;
+#root {
+  @apply min-h-screen;
 }
 
-.grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+::selection {
+  background: rgba(91, 91, 214, 0.2);
 }
 
-.card {
-  padding: 1.5rem;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 1.25rem;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+@layer base {
+  * {
+    @apply border-surface-border dark:border-night-border;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+  }
 }
 
-.card h2 {
-  margin-top: 0;
-  margin-bottom: 1rem;
-  font-size: 1.15rem;
-}
+@layer components {
+  .panel-shell {
+    @apply rounded-card border border-surface-border bg-surface-card shadow-card dark:border-night-border dark:bg-night-card;
+  }
 
-.card ul {
-  margin: 0;
-  padding-left: 1.2rem;
-}
+  .soft-panel {
+    @apply rounded-card border border-surface-border bg-surface-soft/85 shadow-soft backdrop-blur-sm dark:border-night-border dark:bg-night-soft/90;
+  }
 
-.muted {
-  color: #475569;
-}
+  .page-frame {
+    @apply mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 pb-10 pt-6 sm:px-6 lg:px-8;
+  }
 
-.status {
-  margin-top: 1rem;
-  font-weight: 600;
-}
-
-.status-idle {
-  color: #92400e;
-}
-
-.status-ok {
-  color: #166534;
-}
-
-.status-error {
-  color: #b91c1c;
-}
-
-@media (max-width: 640px) {
-  .layout {
-    padding: 3rem 1rem 4rem;
+  .hero-chip {
+    @apply inline-flex items-center rounded-full border border-brand-secondary/20 bg-brand-secondary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-secondary dark:border-brand-secondary/30 dark:bg-brand-secondary/20 dark:text-indigo-200;
   }
 }
