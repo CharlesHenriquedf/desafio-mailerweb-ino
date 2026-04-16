@@ -3,8 +3,9 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "../../../app/auth";
-import { isoToLocalInputValue } from "../../../shared/lib/date";
+import { formatDateTimeRange, isoToLocalInputValue } from "../../../shared/lib/date";
 import { ApiError } from "../../../shared/lib/http/api-error";
+import { readUserFacingErrorMessage } from "../../../shared/lib/http/user-message";
 import { Banner } from "../../../shared/ui/Banner";
 import { Button } from "../../../shared/ui/Button";
 import { Card } from "../../../shared/ui/Card";
@@ -22,16 +23,16 @@ import {
 } from "../api";
 import { BookingForm } from "../components/BookingForm";
 
-function readApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof ApiError) {
-    return error.detail;
+function readBookingSaveErrorMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 422) {
+    if (/email|participant|u\+000a|valid email address/i.test(error.detail)) {
+      return "Informe um ou mais e-mails válidos. Você pode separar os participantes por vírgula ou linha.";
+    }
+
+    return "Não foi possível salvar a reserva. Revise os dados e tente novamente.";
   }
 
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return fallback;
+  return readUserFacingErrorMessage(error, "Não foi possível salvar a reserva. Revise os dados e tente novamente.");
 }
 
 export function BookingFormPage() {
@@ -103,7 +104,7 @@ export function BookingFormPage() {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409 && error.code === "BOOKING_CONFLICT") {
-        setConflictMessage("Ja existe uma reserva ativa nesta sala para o intervalo informado.");
+        setConflictMessage("Já existe uma reserva nesta sala para esse horário.");
         setServerError(null);
         return;
       }
@@ -111,11 +112,11 @@ export function BookingFormPage() {
       setConflictMessage(null);
 
       if (error instanceof ApiError && error.status === 404 && mode === "edit") {
-        setServerError("A reserva nao existe mais. Volte para a lista e recarregue o contexto.");
+        setServerError("A reserva que você tentou acessar não foi encontrada.");
         return;
       }
 
-      setServerError(readApiErrorMessage(error, "Nao foi possivel salvar a reserva agora."));
+      setServerError(readBookingSaveErrorMessage(error));
     },
   });
 
@@ -130,11 +131,11 @@ export function BookingFormPage() {
     },
     onError: (error) => {
       setCancelOpen(false);
-      setServerError(readApiErrorMessage(error, "Nao foi possivel cancelar a reserva agora."));
+      setServerError(readUserFacingErrorMessage(error, "Não foi possível cancelar a reserva agora."));
     },
   });
 
-  const roomsError = readApiErrorMessage(roomsQuery.error, "Nao foi possivel carregar as salas agora.");
+  const roomsError = readUserFacingErrorMessage(roomsQuery.error, "Não foi possível carregar as salas agora.");
   const bookingLoadError =
     bookingQuery.error instanceof ApiError
       ? bookingQuery.error
@@ -151,9 +152,13 @@ export function BookingFormPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={mode === "create" ? "Booking create" : "Booking edit"}
+        eyebrow="Reservas"
         title={mode === "create" ? "Nova reserva" : "Editar reserva"}
-        description="O create e o edit compartilham a mesma fundacao. O submit usa o backend real para create, update, cancel e tratamento de conflito 409."
+        description={
+          mode === "create"
+            ? "Preencha os dados para criar uma reserva de sala."
+            : "Atualize as informações da reserva."
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="ghost" onClick={() => navigate("/bookings")}>
@@ -169,30 +174,32 @@ export function BookingFormPage() {
       />
 
       {showLoading ? (
-        <Card eyebrow="Bookings" title="Carregando formulario">
+        <Card eyebrow="Reservas" title="Carregando formulário">
           <div className="flex items-center gap-3 text-sm text-surface-muted dark:text-night-muted">
             <Spinner />
-            Preparando salas e dados da reserva para o formulario.
+            Preparando os dados da reserva.
           </div>
         </Card>
       ) : showNotFound ? (
-        <Card eyebrow="Bookings" title="Reserva nao encontrada">
+        <Card eyebrow="Reservas" title="Reserva não encontrada">
           <div className="space-y-4">
-            <Banner title="Recurso ausente" tone="warning">
-              A reserva solicitada nao foi encontrada no backend real.
-            </Banner>
+            <p className="text-sm text-surface-muted dark:text-night-muted">
+              A reserva que você tentou acessar não existe ou não está mais disponível.
+            </p>
             <div className="flex">
               <Button type="button" variant="secondary" onClick={() => navigate("/bookings")}>
-                Voltar para a listagem
+                Voltar para reservas
               </Button>
             </div>
           </div>
         </Card>
       ) : showGenericLoadError ? (
-        <Card eyebrow="Bookings" title="Falha ao carregar formulario">
+        <Card eyebrow="Reservas" title="Não foi possível carregar o formulário">
           <div className="space-y-4">
-            <Banner title="Erro generico" tone="warning">
-              {roomsQuery.isError ? roomsError : readApiErrorMessage(bookingLoadError, "Falha ao carregar a reserva.")}
+            <Banner title="Tente novamente" tone="warning">
+              {roomsQuery.isError
+                ? roomsError
+                : readUserFacingErrorMessage(bookingLoadError, "Não foi possível carregar a reserva agora.")}
             </Banner>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" onClick={() => void roomsQuery.refetch()}>
@@ -207,11 +214,8 @@ export function BookingFormPage() {
           </div>
         </Card>
       ) : roomsQuery.data ? (
-        <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-          <Card
-            eyebrow={mode === "create" ? "Formulario" : hydratedBooking?.roomName ?? "Formulario"}
-            title={mode === "create" ? "Criar reserva" : "Atualizar reserva"}
-          >
+        <div className={`grid gap-6 ${hydratedBooking ? "xl:grid-cols-[1.35fr_0.65fr]" : ""}`}>
+          <Card title={mode === "create" ? "Criar reserva" : "Atualizar reserva"}>
             <BookingForm
               conflictMessage={conflictMessage}
               defaultValues={defaultValues}
@@ -229,48 +233,29 @@ export function BookingFormPage() {
             />
           </Card>
 
-          <div className="space-y-4">
-            <Card eyebrow="Flow" title="Estados obrigatorios">
-              <ul className="space-y-3 text-sm leading-6 text-surface-muted dark:text-night-muted">
-                <li>409 permanece na pagina e aparece como banner visivel acima do formulario.</li>
-                <li>404 no edit abre um estado de recurso ausente, sem falha silenciosa.</li>
-                <li>422 e falhas genericas retornam como feedback de formulario, nao como redirect.</li>
-              </ul>
+          {hydratedBooking ? (
+            <Card eyebrow="Resumo" title={hydratedBooking.title}>
+              <div className="space-y-2 text-sm text-surface-muted dark:text-night-muted">
+                <p className="font-semibold text-surface-text dark:text-night-text">
+                  {hydratedBooking.roomName ?? "Sala vinculada"}
+                </p>
+                <p>{formatDateTimeRange(hydratedBooking.startAt, hydratedBooking.endAt)}</p>
+                <p>
+                  {hydratedBooking.participants.length}{" "}
+                  {hydratedBooking.participants.length === 1 ? "participante" : "participantes"}
+                </p>
+                <p>{hydratedBooking.status === "active" ? "Reserva ativa." : "Reserva cancelada."}</p>
+              </div>
             </Card>
-
-            <Card eyebrow="Payload" title="Transformacoes antes do submit">
-              <ul className="space-y-3 text-sm leading-6 text-surface-muted dark:text-night-muted">
-                <li>participants sao separados por virgula, trimados, lowercased e deduplicados.</li>
-                <li>start_at e end_at saem de datetime-local para ISO 8601 com timezone.</li>
-                <li>room_id e isolado na camada de API para nao contaminar a pagina.</li>
-              </ul>
-            </Card>
-
-            {hydratedBooking ? (
-              <Card eyebrow="Current booking" title={hydratedBooking.title}>
-                <div className="space-y-2 text-sm text-surface-muted dark:text-night-muted">
-                  <p className="font-semibold text-surface-text dark:text-night-text">
-                    {hydratedBooking.roomName ?? "Sala vinculada"}
-                  </p>
-                  <p>
-                    Status atual:{" "}
-                    <span className="font-semibold text-surface-text dark:text-night-text">
-                      {hydratedBooking.status === "active" ? "ativa" : "cancelada"}
-                    </span>
-                  </p>
-                  <p>Participantes persistidos: {hydratedBooking.participants.length}</p>
-                </div>
-              </Card>
-            ) : null}
-          </div>
+          ) : null}
         </div>
       ) : null}
 
       <Modal
         open={cancelOpen}
-        title="Cancelar esta reserva?"
-        description="O cancelamento continua logico. A reserva permanece na listagem com status canceled."
-        confirmLabel="Cancelar reserva"
+        title="Cancelar reserva"
+        description="Tem certeza que deseja cancelar esta reserva?"
+        confirmLabel="Confirmar cancelamento"
         confirmVariant="danger"
         isBusy={cancelMutation.isPending}
         onClose={() => setCancelOpen(false)}

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../../../app/auth";
 import { ApiError } from "../../../shared/lib/http/api-error";
+import { readUserFacingErrorMessage } from "../../../shared/lib/http/user-message";
 import { Badge } from "../../../shared/ui/Badge";
 import { Banner } from "../../../shared/ui/Banner";
 import { Button } from "../../../shared/ui/Button";
@@ -21,38 +22,35 @@ export function RoomsPage() {
   });
 
   const queryError =
-    roomsQuery.error instanceof ApiError
-      ? roomsQuery.error.detail
-      : roomsQuery.error instanceof Error
-        ? roomsQuery.error.message
-        : "Nao foi possivel carregar as salas agora.";
+    roomsQuery.error instanceof ApiError || roomsQuery.error instanceof Error
+      ? readUserFacingErrorMessage(roomsQuery.error, "Não foi possível carregar as salas agora.")
+      : "Não foi possível carregar as salas agora.";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Rooms"
-        title="Salas disponiveis"
-        description="A listagem respeita o contrato real do backend: apenas nome e capacidade. Dados decorativos do staging nao entram na implementacao auditada."
+        eyebrow="Salas"
+        title="Salas disponíveis"
+        description="Consulte as salas disponíveis para organizar suas reservas."
       />
 
       {searchParams.get("notice") === "login" ? (
-        <Banner title="Sessao autenticada" tone="success">
-          Login concluido com sucesso. As rotas protegidas agora usam o usuario retornado por{" "}
-          <code className="font-mono text-xs">GET /auth/me</code>.
+        <Banner title="Acesso liberado" tone="success">
+          Você já pode consultar as salas e seguir para as reservas.
         </Banner>
       ) : null}
 
       {roomsQuery.isLoading ? (
-        <Card eyebrow="Rooms" title="Carregando salas">
+        <Card eyebrow="Salas" title="Carregando salas">
           <div className="flex items-center gap-3 text-sm text-surface-muted dark:text-night-muted">
             <Spinner />
-            Buscando a listagem em <code className="font-mono text-xs">GET /rooms</code>.
+            Carregando as salas disponíveis.
           </div>
         </Card>
       ) : roomsQuery.isError ? (
-        <Card eyebrow="Rooms" title="Falha ao carregar salas">
+        <Card eyebrow="Salas" title="Não foi possível carregar as salas">
           <div className="space-y-4">
-            <Banner title="Erro generico" tone="warning">
+            <Banner title="Tente novamente" tone="warning">
               {queryError}
             </Banner>
             <div className="flex">
@@ -68,22 +66,16 @@ export function RoomsPage() {
             <Card
               key={room.id}
               actions={<Badge tone="info">{`${room.capacity} lugares`}</Badge>}
-              eyebrow="Room"
+              eyebrow="Sala"
               title={room.name}
             >
-              <p className="text-sm leading-6 text-surface-muted dark:text-night-muted">
-                Capacidade consolidada para o contrato atual. Nenhum detalhe operacional adicional foi inventado neste
-                slice.
-              </p>
+              <p className="text-sm leading-6 text-surface-muted dark:text-night-muted">Sala disponível para reserva.</p>
             </Card>
           ))}
         </div>
       ) : (
-        <Card eyebrow="Rooms" title="Nenhuma sala cadastrada">
-          <p className="text-sm text-surface-muted dark:text-night-muted">
-            O backend respondeu sem itens. A phase 10 continua sem abrir fluxo de create-room nem telas extras fora
-            do contrato real.
-          </p>
+        <Card eyebrow="Salas" title="Nenhuma sala cadastrada">
+          <p className="text-sm text-surface-muted dark:text-night-muted">Ainda não há salas disponíveis no momento.</p>
         </Card>
       )}
     </div>

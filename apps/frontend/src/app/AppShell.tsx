@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
 import { cn } from "../shared/lib/cn";
 import { Button } from "../shared/ui/Button";
@@ -11,7 +11,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { signOut, user } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
 
   function handleLogout() {
@@ -30,12 +29,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {import.meta.env.VITE_APP_TITLE ?? "MailerWeb Booking"}
               </p>
               <p className="font-heading text-xl font-extrabold text-surface-text dark:text-night-text">
-                Frontend phase 10
+                Painel de reservas
               </p>
             </div>
-            <span className="rounded-full border border-surface-border bg-white/70 px-3 py-1 text-xs font-medium text-surface-muted dark:border-night-border dark:bg-night-card/80 dark:text-night-muted">
-              {location.pathname}
-            </span>
           </div>
 
           <nav className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../app/auth";
 import { formatDateTimeRange, formatParticipants } from "../../../shared/lib/date";
 import { ApiError } from "../../../shared/lib/http/api-error";
+import { readUserFacingErrorMessage } from "../../../shared/lib/http/user-message";
 import { Badge } from "../../../shared/ui/Badge";
 import { Banner } from "../../../shared/ui/Banner";
 import { Button } from "../../../shared/ui/Button";
@@ -65,21 +66,21 @@ export function BookingsPage() {
 
       if (error instanceof ApiError && error.status === 422) {
         setCancelFeedback({
-          message: "A reserva ja estava cancelada. A listagem foi recarregada para refletir o estado atual.",
+          message: "Essa reserva já estava cancelada. Atualizamos a lista para refletir o estado atual.",
           tone: "warning",
-          title: "Reserva ja cancelada",
+          title: "Reserva já cancelada",
         });
       } else if (error instanceof ApiError) {
         setCancelFeedback({
-          message: error.detail,
+          message: readUserFacingErrorMessage(error, "Não foi possível cancelar a reserva agora."),
           tone: "error",
-          title: "Falha ao cancelar",
+          title: "Não foi possível cancelar a reserva",
         });
       } else {
         setCancelFeedback({
-          message: "Nao foi possivel cancelar a reserva agora.",
+          message: "Não foi possível cancelar a reserva agora.",
           tone: "error",
-          title: "Falha ao cancelar",
+          title: "Não foi possível cancelar a reserva",
         });
       }
 
@@ -88,11 +89,9 @@ export function BookingsPage() {
   });
 
   const listError =
-    bookingsQuery.error instanceof ApiError
-      ? bookingsQuery.error.detail
-      : bookingsQuery.error instanceof Error
-        ? bookingsQuery.error.message
-        : "Nao foi possivel carregar as reservas agora.";
+    bookingsQuery.error instanceof ApiError || bookingsQuery.error instanceof Error
+      ? readUserFacingErrorMessage(bookingsQuery.error, "Não foi possível carregar as reservas agora.")
+      : "Não foi possível carregar as reservas agora.";
 
   const noticeKey = searchParams.get("notice") ?? "";
   const noticeMessage = successNotices[noticeKey];
@@ -100,9 +99,9 @@ export function BookingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Bookings"
-        title="Reservas ativas e historico de cancelamento"
-        description="O slice 10B usa apenas o contrato real do backend. Sem dashboards extras, sem filtros avancados e sem qualquer UI de worker ou outbox."
+        eyebrow="Reservas"
+        title="Reservas"
+        description="Consulte, crie, edite e cancele reservas de salas."
         actions={
           <Button onClick={() => navigate("/bookings/new")}>
             Nova reserva
@@ -111,8 +110,8 @@ export function BookingsPage() {
       />
 
       {noticeMessage ? (
-        <Banner title="Feedback de sucesso" tone="success">
-          {noticeMessage}
+        <Banner title={noticeMessage} tone="success">
+          Você pode continuar gerenciando suas reservas.
         </Banner>
       ) : null}
 
@@ -123,16 +122,16 @@ export function BookingsPage() {
       ) : null}
 
       {bookingsQuery.isLoading ? (
-        <Card eyebrow="Bookings" title="Carregando reservas">
+        <Card eyebrow="Reservas" title="Carregando reservas">
           <div className="flex items-center gap-3 text-sm text-surface-muted dark:text-night-muted">
             <Spinner />
-            Sincronizando a listagem com <code className="font-mono text-xs">GET /bookings</code>.
+            Buscando as reservas cadastradas.
           </div>
         </Card>
       ) : bookingsQuery.isError ? (
-        <Card eyebrow="Bookings" title="Falha ao carregar reservas">
+        <Card eyebrow="Reservas" title="Não foi possível carregar as reservas">
           <div className="space-y-4">
-            <Banner title="Erro generico" tone="warning">
+            <Banner title="Tente novamente" tone="warning">
               {listError}
             </Banner>
             <div className="flex">
@@ -178,44 +177,32 @@ export function BookingsPage() {
                 eyebrow={roomLabel}
                 title={booking.title}
               >
-                <div className="grid gap-4 md:grid-cols-[1.25fr_0.75fr]">
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-surface-text dark:text-night-text">
-                      {formatDateTimeRange(booking.startAt, booking.endAt)}
-                    </p>
-                    <p className="text-sm leading-6 text-surface-muted dark:text-night-muted">
-                      Participantes: {formatParticipants(booking.participants)}
-                    </p>
-                    {booking.status === "canceled" ? (
-                      <p className="text-sm text-surface-muted dark:text-night-muted">
-                        O cancelamento permanece visivel na lista para refletir o contrato real do backend.
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="rounded-card border border-surface-border bg-surface-soft/70 p-4 text-sm text-surface-muted dark:border-night-border dark:bg-night-soft/80 dark:text-night-muted">
-                    <p className="font-semibold text-surface-text dark:text-night-text">Contrato real</p>
-                    <p className="mt-2">Sala: {roomLabel}</p>
-                    <p className="mt-2">
-                      Room ID: <span className="font-mono text-xs">{booking.roomId}</span>
-                    </p>
-                  </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-surface-text dark:text-night-text">
+                    {formatDateTimeRange(booking.startAt, booking.endAt)}
+                  </p>
+                  <p className="text-sm text-surface-muted dark:text-night-muted">Sala: {roomLabel}</p>
+                  <p className="text-sm leading-6 text-surface-muted dark:text-night-muted">
+                    Participantes: {formatParticipants(booking.participants)}
+                  </p>
+                  {booking.status === "canceled" ? (
+                    <p className="text-sm text-surface-muted dark:text-night-muted">Esta reserva foi cancelada.</p>
+                  ) : null}
                 </div>
               </Card>
             );
           })}
         </div>
       ) : (
-        <Card eyebrow="Bookings" title="Nenhuma reserva encontrada">
-          <p className="text-sm text-surface-muted dark:text-night-muted">
-            O backend respondeu sem itens. O slice 10B trata esse estado sem abrir telas extras nem filtros fora do escopo.
-          </p>
+        <Card eyebrow="Reservas" title="Nenhuma reserva encontrada">
+          <p className="text-sm text-surface-muted dark:text-night-muted">Você ainda não tem reservas cadastradas.</p>
         </Card>
       )}
 
       <Modal
         open={Boolean(bookingToCancel)}
         title="Cancelar reserva"
-        description="O cancelamento e logico. A reserva continua visivel na listagem com status canceled."
+        description="Tem certeza que deseja cancelar esta reserva?"
         confirmLabel="Confirmar cancelamento"
         confirmVariant="danger"
         isBusy={cancelMutation.isPending}

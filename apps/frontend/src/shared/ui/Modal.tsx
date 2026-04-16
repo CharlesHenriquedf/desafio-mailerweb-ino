@@ -64,7 +64,7 @@ export function Modal({
     >
       <div className="w-full max-w-lg rounded-modal border border-surface-border bg-surface-card p-6 shadow-soft dark:border-night-border dark:bg-night-card">
         <div className="space-y-3">
-          <span className="hero-chip">Confirmacao</span>
+          <span className="hero-chip">Confirmação</span>
           <div>
             <h2 className="text-2xl font-bold text-surface-text dark:text-night-text">{title}</h2>
             <p className="mt-2 text-sm text-surface-muted dark:text-night-muted">{description}</p>

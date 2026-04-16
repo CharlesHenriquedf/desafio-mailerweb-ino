@@ -46,11 +46,11 @@ type RawBookingPayload = {
   user_id: string;
 };
 
-function normalizeParticipantsText(value: string) {
+export function normalizeParticipantsText(value: string) {
   const seen = new Set<string>();
 
   return value
-    .split(",")
+    .split(/[\n,]+/)
     .map((email) => email.trim().toLowerCase())
     .filter((email) => {
       if (!email || seen.has(email)) {
