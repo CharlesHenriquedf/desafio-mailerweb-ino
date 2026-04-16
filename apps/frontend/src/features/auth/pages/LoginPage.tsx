@@ -20,6 +20,7 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>;
 
+// aviso pos-login
 function appendNotice(nextPath: string) {
   const url = new URL(nextPath, window.location.origin);
   url.searchParams.set("notice", "login");
@@ -42,6 +43,7 @@ export function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
+  // submit de login
   const loginMutation = useMutation({
     mutationFn: (values: LoginValues) => signIn(values.email, values.password),
     onSuccess: () => {
@@ -54,6 +56,7 @@ export function LoginPage() {
     return <Navigate replace to="/rooms" />;
   }
 
+  // estados de erro
   const invalidCredentials =
     loginMutation.error instanceof ApiError && loginMutation.error.status === 401;
   const genericError = loginMutation.error && !invalidCredentials

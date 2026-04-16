@@ -46,6 +46,7 @@ type RawBookingPayload = {
   user_id: string;
 };
 
+// emails unicos
 export function normalizeParticipantsText(value: string) {
   const seen = new Set<string>();
 
@@ -84,6 +85,7 @@ function normalizeBooking(payload: RawBookingPayload): Booking {
   };
 }
 
+// datas com fuso
 function toBookingWriteRequest(draft: BookingDraft) {
   return {
     end_at: localInputToIsoWithTimezone(draft.endAtLocal),
@@ -94,6 +96,7 @@ function toBookingWriteRequest(draft: BookingDraft) {
   };
 }
 
+// nomes das salas
 export function hydrateBookingRoomNames(bookings: Booking[], rooms: Room[]) {
   const roomNames = new Map(rooms.map((room) => [room.id, room.name]));
 

@@ -21,6 +21,7 @@ export function RoomsPage() {
     queryKey: ["rooms"],
   });
 
+  // erro legivel
   const queryError =
     roomsQuery.error instanceof ApiError || roomsQuery.error instanceof Error
       ? readUserFacingErrorMessage(roomsQuery.error, "Não foi possível carregar as salas agora.")

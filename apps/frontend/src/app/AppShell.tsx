@@ -13,6 +13,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  // saida da sessao
   function handleLogout() {
     signOut();
     queryClient.clear();

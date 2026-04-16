@@ -51,6 +51,7 @@ export function BookingFormPage() {
     queryKey: ["rooms"],
   });
 
+  // detalhe da reserva
   const bookingQuery = useQuery({
     enabled: Boolean(token && bookingId),
     queryFn: () => getBooking(token as string, bookingId as string),
@@ -103,6 +104,7 @@ export function BookingFormPage() {
       });
     },
     onError: (error) => {
+      // conflito inline
       if (error instanceof ApiError && error.status === 409 && error.code === "BOOKING_CONFLICT") {
         setConflictMessage("Já existe uma reserva nesta sala para esse horário.");
         setServerError(null);
@@ -120,6 +122,7 @@ export function BookingFormPage() {
     },
   });
 
+  // cancelamento da reserva
   const cancelMutation = useMutation({
     mutationFn: async () => cancelBooking(token as string, bookingId as string),
     onSuccess: async () => {
@@ -143,6 +146,7 @@ export function BookingFormPage() {
         ? bookingQuery.error
         : null;
 
+  // estados da tela
   const showLoading = roomsQuery.isLoading || (mode === "edit" && bookingQuery.isLoading);
   const showNotFound = mode === "edit" && bookingQuery.error instanceof ApiError && bookingQuery.error.status === 404;
   const showGenericLoadError = roomsQuery.isError || (mode === "edit" && bookingQuery.isError && !showNotFound);

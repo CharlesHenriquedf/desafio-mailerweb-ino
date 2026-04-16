@@ -36,6 +36,7 @@ def create_booking_endpoint(
     return BookingResponse.model_validate(booking)
 
 
+# lista com filtros
 @router.get("", response_model=list[BookingListItem], status_code=status.HTTP_200_OK)
 def list_bookings_endpoint(
     room_id: UUID | None = None,

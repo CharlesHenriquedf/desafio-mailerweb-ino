@@ -67,6 +67,7 @@ def _lock_rooms_for_update(
     current_room_id: UUID,
     target_room_id: UUID,
 ) -> Room:
+    # mesma sala
     if current_room_id == target_room_id:
         return _lock_target_room_or_404(db, target_room_id)
 
@@ -122,6 +123,7 @@ def _create_booking_outbox_event(
             "email": current_user.email,
         },
     }
+    # evento pendente
     outbox_event = OutboxEvent(
         aggregate_type="booking",
         aggregate_id=booking.id,
@@ -150,6 +152,7 @@ def create_booking(db: Session, payload: BookingCreateRequest, current_user: Use
 
     try:
         room = _lock_target_room_or_404(db, payload.room_id)
+        # conflito de horario
         _raise_if_booking_conflicts(
             db,
             room_id=payload.room_id,
@@ -263,6 +266,7 @@ def cancel_booking(db: Session, booking_id: UUID, current_user: User) -> Booking
         if room is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found")
 
+        # cancelamento logico
         booking.status = BOOKING_STATUS_CANCELED
         booking.canceled_at = event_time
 

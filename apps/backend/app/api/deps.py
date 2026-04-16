@@ -17,6 +17,7 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> User:
     try:
+        # token da sessao
         payload = decode_access_token(token)
         subject = payload.get("sub")
         if not subject:

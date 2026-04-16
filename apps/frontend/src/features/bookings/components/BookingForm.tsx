@@ -23,6 +23,7 @@ const bookingFormSchema = z
     startAtLocal: z.string().min(1, "Informe o início."),
     title: z.string().trim().min(1, "Informe um título."),
   })
+  // validacoes extras
   .superRefine((values, context) => {
     const participants = normalizeParticipantsText(values.participantsText);
     const startAt = parseLocalInputValue(values.startAtLocal);
@@ -107,6 +108,7 @@ export function BookingForm({
 
   const startAtLocal = watch("startAtLocal");
   const minimumStartAt = getNextLocalInputValue();
+  // sync dos defaults
   useEffect(() => {
     reset({ ...emptyValues, ...defaultValues });
   }, [defaultValues, reset]);
@@ -126,6 +128,7 @@ export function BookingForm({
         });
       })}
     >
+      {/* conflito visivel */}
       {conflictMessage ? (
         <Banner title="Horário indisponível" tone="error">
           {conflictMessage}

@@ -38,6 +38,7 @@ export function AppRouter() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* rotas protegidas */}
         <Route
           path="/rooms"
           element={

@@ -27,6 +27,7 @@ export async function login(email: string, password: string): Promise<AuthSessio
   };
 }
 
+// sessao atual
 export function getCurrentUser(token: string) {
   return apiClient.get<AuthUser>("/auth/me", {
     authenticated: true,

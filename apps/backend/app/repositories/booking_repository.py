@@ -28,6 +28,7 @@ def get_overlapping_booking(
     end_at: datetime,
     exclude_booking_id: UUID | None = None,
 ) -> Booking | None:
+    # janela sobreposta
     statement = select(Booking).where(
         Booking.room_id == room_id,
         Booking.status == "active",

@@ -21,6 +21,7 @@ type AuthContextValue = {
 const STORAGE_KEY = "mailerweb-booking-auth-session";
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// sessao salva
 function readStoredSession(): AuthSession | null {
   const rawValue = window.localStorage.getItem(STORAGE_KEY);
 
@@ -67,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // bootstrap da sessao
   useEffect(() => {
     let cancelled = false;
     const storedSession = readStoredSession();
@@ -111,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // acoes de auth
   const value = useMemo<AuthContextValue>(
     () => ({
       isReady,

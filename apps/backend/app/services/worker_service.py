@@ -179,6 +179,7 @@ def _process_next_pending_event(
 
     with SessionLocal() as db:
         now = now_provider()
+        # proximo evento
         event = claim_next_pending_outbox_event(db, now=now)
         if event is None:
             db.rollback()
@@ -187,6 +188,7 @@ def _process_next_pending_event(
 
         result.claimed = 1
 
+        # evita reprocessamento
         existing_delivery = get_email_delivery_by_event_id(db, event.id)
         if existing_delivery is not None:
             _mark_event_processed(event, processed_at=existing_delivery.sent_at)
@@ -211,6 +213,7 @@ def _process_next_pending_event(
             result.processed = 1
             return result
         except Exception as exc:
+            # agenda nova tentativa
             _mark_event_retry_state(event, error_message=str(exc), now=now)
             db.commit()
             if event.status == OUTBOX_STATUS_FAILED:

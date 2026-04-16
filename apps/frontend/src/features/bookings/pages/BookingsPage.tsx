@@ -16,6 +16,7 @@ import { Spinner } from "../../../shared/ui/Spinner";
 import { listRooms } from "../../rooms/api";
 import { cancelBooking, hydrateBookingRoomNames, listBookings, type Booking } from "../api";
 
+// avisos da lista
 const successNotices: Record<string, string> = {
   canceled: "Reserva cancelada com sucesso.",
   created: "Reserva criada com sucesso.",
@@ -48,11 +49,13 @@ export function BookingsPage() {
     queryKey: ["bookings"],
   });
 
+  // nomes hidratados
   const hydratedBookings = useMemo(
     () => hydrateBookingRoomNames(bookingsQuery.data ?? [], roomsQuery.data ?? []),
     [bookingsQuery.data, roomsQuery.data],
   );
 
+  // cancelamento remoto
   const cancelMutation = useMutation({
     mutationFn: async (bookingId: string) => cancelBooking(token as string, bookingId),
     onSuccess: async () => {
@@ -99,7 +102,6 @@ export function BookingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Reservas"
         title="Reservas"
         description="Consulte, crie, edite e cancele reservas de salas."
         actions={

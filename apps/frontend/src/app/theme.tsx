@@ -10,6 +10,7 @@ type ThemeContextValue = {
 const STORAGE_KEY = "mailerweb-booking-theme";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+// tema inicial
 function readInitialTheme(): ThemeMode {
   const stored = window.localStorage.getItem(STORAGE_KEY);
 
