@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { LoginPage } from "../features/auth/pages/LoginPage";
+import { BookingFormPage } from "../features/bookings/pages/BookingFormPage";
+import { BookingsPage } from "../features/bookings/pages/BookingsPage";
 import { RoomsPage } from "../features/rooms/pages/RoomsPage";
 import { Spinner } from "../shared/ui/Spinner";
 import { AppShell } from "./AppShell";
@@ -41,6 +43,30 @@ export function AppRouter() {
           element={
             <ProtectedRoute>
               <RoomsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bookings"
+          element={
+            <ProtectedRoute>
+              <BookingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bookings/new"
+          element={
+            <ProtectedRoute>
+              <BookingFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bookings/:bookingId/edit"
+          element={
+            <ProtectedRoute>
+              <BookingFormPage />
             </ProtectedRoute>
           }
         />

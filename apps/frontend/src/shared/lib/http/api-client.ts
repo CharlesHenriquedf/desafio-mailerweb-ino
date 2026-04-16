@@ -69,4 +69,7 @@ export const apiClient = {
   post<T>(path: string, options: Omit<RequestOptions, "method"> = {}) {
     return request<T>(path, { ...options, method: "POST" });
   },
+  put<T>(path: string, options: Omit<RequestOptions, "method"> = {}) {
+    return request<T>(path, { ...options, method: "PUT" });
+  },
 };

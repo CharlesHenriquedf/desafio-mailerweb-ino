@@ -23,7 +23,25 @@ function parseDetail(detail: unknown, status: number) {
     }
   }
 
+  if (detail && typeof detail === "object") {
+    if ("message" in detail && typeof detail.message === "string" && detail.message.trim()) {
+      return detail.message;
+    }
+
+    if ("detail" in detail && typeof detail.detail === "string" && detail.detail.trim()) {
+      return detail.detail;
+    }
+  }
+
   return `Request failed with status ${status}.`;
+}
+
+function getDetailPayload(payload: unknown) {
+  if (payload && typeof payload === "object" && "detail" in payload) {
+    return payload.detail;
+  }
+
+  return null;
 }
 
 export class ApiError extends Error {
@@ -33,17 +51,20 @@ export class ApiError extends Error {
   payload: unknown;
 
   constructor(status: number, payload: unknown) {
-    const detail =
-      payload && typeof payload === "object" && "detail" in payload
-        ? parseDetail(payload.detail, status)
-        : `Request failed with status ${status}.`;
+    const detailPayload = getDetailPayload(payload);
+    const detail = parseDetail(detailPayload ?? payload, status);
     super(detail);
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;
     this.detail = detail;
     this.code =
-      payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string"
+      detailPayload &&
+      typeof detailPayload === "object" &&
+      "code" in detailPayload &&
+      typeof detailPayload.code === "string"
+        ? detailPayload.code
+        : payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string"
         ? payload.code
         : undefined;
   }

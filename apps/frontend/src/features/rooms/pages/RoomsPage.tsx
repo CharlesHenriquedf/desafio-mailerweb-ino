@@ -81,7 +81,8 @@ export function RoomsPage() {
       ) : (
         <Card eyebrow="Rooms" title="Nenhuma sala cadastrada">
           <p className="text-sm text-surface-muted dark:text-night-muted">
-            O backend respondeu sem itens. O slice 10A trata esse estado sem abrir fluxo de create-room.
+            O backend respondeu sem itens. A phase 10 continua sem abrir fluxo de create-room nem telas extras fora
+            do contrato real.
           </p>
         </Card>
       )}

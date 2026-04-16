@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {import.meta.env.VITE_APP_TITLE ?? "MailerWeb Booking"}
               </p>
               <p className="font-heading text-xl font-extrabold text-surface-text dark:text-night-text">
-                Frontend slice 10A
+                Frontend phase 10
               </p>
             </div>
             <span className="rounded-full border border-surface-border bg-white/70 px-3 py-1 text-xs font-medium text-surface-muted dark:border-night-border dark:bg-night-card/80 dark:text-night-muted">
@@ -51,6 +51,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               to="/rooms"
             >
               Salas
+            </NavLink>
+            <NavLink
+              className={({ isActive }) =>
+                cn(
+                  "rounded-full border px-4 py-2 text-sm font-semibold transition",
+                  isActive
+                    ? "border-brand-secondary/20 bg-brand-secondary/10 text-brand-secondary dark:border-brand-secondary/30 dark:bg-brand-secondary/20 dark:text-indigo-200"
+                    : "border-surface-border bg-white/75 text-surface-text hover:bg-surface-soft dark:border-night-border dark:bg-night-card/80 dark:text-night-text dark:hover:bg-night-soft",
+                )
+              }
+              to="/bookings"
+            >
+              Reservas
             </NavLink>
           </nav>
 

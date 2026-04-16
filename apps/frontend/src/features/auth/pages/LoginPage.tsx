@@ -66,14 +66,14 @@ export function LoginPage() {
     <div className="page-frame justify-center">
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <section className="space-y-5">
-          <span className="hero-chip">Phase 10A</span>
+          <span className="hero-chip">Phase 10</span>
           <div className="space-y-4">
             <h1 className="max-w-2xl text-4xl font-extrabold tracking-tight text-surface-text dark:text-night-text sm:text-5xl">
-              Entre para consultar as salas disponiveis do desafio.
+              Entre para consultar salas e reservas do desafio.
             </h1>
             <p className="max-w-xl text-base text-surface-muted dark:text-night-muted sm:text-lg">
-              Este slice implementa somente shell, autenticacao e listagem de salas. O fluxo de reservas entra no
-              proximo corte.
+              O frontend auditado usa autenticacao real, rotas protegidas, rooms e o fluxo minimo de bookings sobre o
+              backend validado nas fases anteriores.
             </p>
           </div>
 
@@ -84,9 +84,10 @@ export function LoginPage() {
                 <code className="font-mono text-xs">GET /auth/me</code>.
               </p>
             </Card>
-            <Card eyebrow="Scope" title="Somente 10A">
+            <Card eyebrow="Scope" title="Phase 10 fechada">
               <p className="text-sm text-surface-muted dark:text-night-muted">
-                Bookings, conflito 409 e modal de cancelamento continuam fora do frontend auditado nesta etapa.
+                O app cobre login, rooms, listagem de bookings, formulario create/edit, cancelamento logico e conflito
+                409 sem abrir escopo para worker ou telas extras.
               </p>
             </Card>
           </div>
